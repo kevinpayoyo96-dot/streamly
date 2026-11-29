@@ -32,12 +32,16 @@ export function openLiveShelfChannel(
   const source = liveStreamToPlayerSource(creds, stream);
   play(source, { playlist: previewPlaylist(creds, shelf, stream) });
 
+  // Best-effort upgrade of ↑/↓ after play starts — swallow catalog failures
+  // so a 502 does not surface as an unhandled rejection.
   void fetchLiveCategoryChannels(creds, {
     categoryId: shelf.id,
     limit: LIVE_CATEGORY_FLIP_LIMIT,
-  }).then((channels) => {
-    upgradeLiveCategoryFlip(creds, stream, channels);
-  });
+  })
+    .then((channels) => {
+      upgradeLiveCategoryFlip(creds, stream, channels);
+    })
+    .catch(() => {});
 }
 
 /** Flip list from an already-loaded category channel list (See all overlay). */
