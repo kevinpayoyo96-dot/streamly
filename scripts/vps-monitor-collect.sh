@@ -155,17 +155,72 @@ read_disk() {
   }'
 }
 
-node_rss_mb() {
-  local pid
-  pid=$(systemctl show stream -p MainPID --value 2>/dev/null || true)
-  if [ -z "$pid" ] || [ "$pid" = "0" ]; then
-    pid=$(pgrep -f "node.*server.js" 2>/dev/null | head -1 || true)
-  fi
-  if [ -n "$pid" ] && [ -r "/proc/$pid/status" ]; then
-    awk '/^VmRSS:/ {print int($2/1024)}' "/proc/$pid/status"
-  else
+proc_rss_mb() {
+  local pid="$1" mb=""
+  if [ -z "$pid" ] || [ ! -r "/proc/$pid/status" ]; then
     echo 0
+    return
   fi
+  mb=$(awk '/^VmRSS:/ {print int($2/1024)}' "/proc/$pid/status")
+  if [ -z "$mb" ]; then
+    echo 0
+  else
+    echo "$mb"
+  fi
+}
+
+# npm is MainPID (`npm run start`). next-server is a child of that, and its
+# RSS is the number capacity mail should see. Matching the parent reported
+# ~58 MB while the server was at ~1.2 GB.
+is_next_server() {
+  local pid="$1" comm=""
+  if [ -r "/proc/$pid/comm" ]; then
+    comm=$(tr -d '\n' < "/proc/$pid/comm" || true)
+  fi
+  case "$comm" in
+    next-server*) return 0 ;;
+  esac
+  if [ -r "/proc/$pid/cmdline" ] && tr '\0' ' ' < "/proc/$pid/cmdline" | grep -q 'next-server'; then
+    return 0
+  fi
+  return 1
+}
+
+node_rss_mb() {
+  local root="" pid="" child="" rss=0 best=0
+  root=$(systemctl show stream -p MainPID --value 2>/dev/null || true)
+  if [ -z "$root" ] || [ "$root" = "0" ]; then
+    # comm is truncated to "next-server (v1", so an exact-name match misses it.
+    root=$(pgrep -n -f 'next-server \(' 2>/dev/null || true)
+  fi
+  if [ -z "$root" ]; then
+    echo 0
+    return
+  fi
+
+  local -a queue=("$root")
+  local -A seen=()
+  while [ "${#queue[@]}" -gt 0 ]; do
+    pid="${queue[0]}"
+    queue=("${queue[@]:1}")
+    if [ -n "${seen[$pid]:-}" ]; then
+      continue
+    fi
+    seen[$pid]=1
+    if is_next_server "$pid"; then
+      proc_rss_mb "$pid"
+      return
+    fi
+    rss=$(proc_rss_mb "$pid")
+    if [ "$rss" -gt "$best" ]; then
+      best=$rss
+    fi
+    while IFS= read -r child; do
+      [ -n "$child" ] || continue
+      queue+=("$child")
+    done < <(pgrep -P "$pid" 2>/dev/null || true)
+  done
+  echo "$best"
 }
 
 stream_active=0

@@ -85,6 +85,62 @@ const LANGUAGE_ALIASES: Record<string, string> = {
   GLOBAL: "MULTI",
 };
 
+/**
+ * Country tags panels use for English-language rows (US | Movies, [UK], AU - …).
+ * Not language aliases: "Au-delà" must not become English just because it
+ * starts with "Au-".
+ */
+const ENGLISH_COUNTRY_TAGS = new Set([
+  "US",
+  "USA",
+  "UK",
+  "GB",
+  "GBR",
+  "AU",
+  "AUS",
+  "NZ",
+  "NZL",
+  "CA",
+  "CAN",
+  "IE",
+  "IRL",
+]);
+
+/** Flag emoji → spoken language. AR is Argentina here, not Arabic. */
+const FLAG_ISO_TO_LANGUAGE: Record<string, string> = {
+  US: "EN",
+  GB: "EN",
+  AU: "EN",
+  CA: "EN",
+  NZ: "EN",
+  IE: "EN",
+  FR: "FR",
+  DE: "DE",
+  AT: "DE",
+  ES: "ES",
+  MX: "ES",
+  AR: "ES",
+  CO: "ES",
+  CL: "ES",
+  IT: "IT",
+  PT: "PT",
+  BR: "PT",
+  NL: "NL",
+  PL: "PL",
+  TR: "TR",
+  RU: "RU",
+  SE: "SV",
+  NO: "NO",
+  DK: "DA",
+  FI: "FI",
+  GR: "EL",
+  JP: "JA",
+  KR: "KO",
+  CN: "ZH",
+  SA: "AR",
+  AE: "AR",
+};
+
 const LANGUAGE_WORD_PATTERNS: ReadonlyArray<readonly [RegExp, string]> = [
   [/\benglish\b/i, "EN"],
   [/\bfrench\b/i, "FR"],
@@ -163,13 +219,90 @@ function languageFromWords(text: string): string | null {
   return null;
 }
 
+function languageFromTagToken(token: string): string | null {
+  return (
+    normalizeVodLanguageCode(token) ??
+    (ENGLISH_COUNTRY_TAGS.has(token.trim().toUpperCase()) ? "EN" : null)
+  );
+}
+
+/** 🇺🇸 / 🇫🇷 anywhere in a title or category. */
+function languageFromFlags(text: string): string | null {
+  const flags = text.match(/[\u{1F1E6}-\u{1F1FF}]{2}/gu);
+  if (!flags) return null;
+  for (const flag of flags) {
+    const iso = [...flag]
+      .map((ch) => String.fromCharCode(ch.codePointAt(0)! - 0x1f1e6 + 65))
+      .join("");
+    const code = FLAG_ISO_TO_LANGUAGE[iso];
+    if (code) return code;
+  }
+  return null;
+}
+
+/**
+ * Language marks that are not the first token.
+ * "VOD - ACTION [EN]", "Movie (2024) [EN]", "VOD | EN | Action", "US | Top Gun".
+ * A hyphenated title ("Spider-Man", "Multi-Audio") is not a tag unless the
+ * whole segment is a language code.
+ */
+function languageFromDelimitedTags(text: string): string | null {
+  const wrapped = /[\[(|]\s*([A-Za-z]{2,12})\s*[\]|)]/g;
+  for (const match of text.matchAll(wrapped)) {
+    const code = languageFromTagToken(match[1] ?? "");
+    if (code) return code;
+  }
+
+  const segments = text.split(/\s*[|:\-–—/\\]\s*/);
+  for (const segment of segments) {
+    const token = segment.trim();
+    if (!/^[A-Za-z]{2,12}$/.test(token)) continue;
+    const alias = normalizeVodLanguageCode(token);
+    if (alias) return alias;
+    if (
+      token === token.toUpperCase() &&
+      ENGLISH_COUNTRY_TAGS.has(token.toUpperCase())
+    ) {
+      return "EN";
+    }
+  }
+  return null;
+}
+
+/**
+ * "UK MOVIES" / "MOVIES EN" with no separator. Uppercase only, so French
+ * "en" and "Au-delà" stay untagged.
+ */
+function languageFromEnglishLabels(text: string): string | null {
+  if (
+    /\b(?:usa|u\.s\.a\.|united states|great britain|british|england)\b/i.test(
+      text
+    )
+  ) {
+    return "EN";
+  }
+  if (
+    /(?:^|[^A-Za-z0-9])(?:ENG|USA|GBR|AUS|UK|GB|US|EN|CA|NZ|IE)(?=[^A-Za-z0-9]|$)/.test(
+      text
+    )
+  ) {
+    return "EN";
+  }
+  return null;
+}
+
 /** Extract a language code from a provider title or category name. */
 export function extractVodLanguageCode(text: string): string | null {
   const trimmed = text.trim();
   if (!trimmed) return null;
   const fromPrefix = normalizeVodLanguageCode(extractCountryCode(trimmed));
   if (fromPrefix) return fromPrefix;
-  return languageFromWords(trimmed);
+  return (
+    languageFromWords(trimmed) ??
+    languageFromFlags(trimmed) ??
+    languageFromDelimitedTags(trimmed) ??
+    languageFromEnglishLabels(trimmed)
+  );
 }
 
 type NamedVodRow = { name: string; category_id?: string | number };

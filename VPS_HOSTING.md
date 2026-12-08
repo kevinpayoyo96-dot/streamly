@@ -18,9 +18,9 @@ ssh ubuntu@YOUR_VPS 'sudo bash /tmp/streamly-tuning/vps-apply-tuning.sh'
 | Firewall | UFW: deny incoming except 22, 80, 443 |
 | SSH | `PasswordAuthentication no`, keys only |
 | Process | `stream` user, `systemd` `stream.service`, `Restart=on-failure` |
-| Memory | `MemoryMax=4G`, `MemorySwapMax=0`, Node `--max-old-space-size=3072`. No `MemoryHigh` — it freezes the process instead of restarting it. |
+| Memory | `MemoryMax=6G`, `MemorySwapMax=0`, Node `--max-old-space-size=3072`. No `MemoryHigh` — it freezes the process instead of restarting it. 6G fits the Next.js heap plus ffmpeg and the video page cache the cgroup counts; 4G OOM-killed the app on 2026-12-05 while the host still had free RAM. |
 | Swap | 2G swap file on 8G VPS for the OS and `next build` only. The `stream` cgroup must not use it. |
-| Watchdog | `stream-healthcheck.timer` curls `/api/health` every 30s and restarts on two failures. |
+| Watchdog | `stream-healthcheck.timer` curls `/api/health` every 30s (15s budget) and restarts after four failures in a row. One miss during a burst of slow provider fetches is not a dead process. |
 | DB | SQLite + daily `npm run db:backup` cron as `stream` |
 | Updates | `unattended-upgrades` enabled |
 | Brute force | `fail2ban` sshd jail + UFW |
