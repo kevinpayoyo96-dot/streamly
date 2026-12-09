@@ -1,3 +1,4 @@
+import { auth } from "@/auth";
 import {
   MAX_HLS_MANIFEST_REWRITE_CHARS,
   rewriteHlsManifest,
@@ -10,6 +11,7 @@ import {
   manifestCacheKey,
   setCachedManifest,
 } from "@/lib/stream-manifest-cache";
+import { validateUrlForSsrfProtection } from "@/lib/ssrf-protection";
 import { clientIp } from "@/lib/client-ip";
 import { recordIptvApiError } from "@/lib/iptv-api-error-metrics";
 import { recordCastMetric } from "@/lib/cast-metrics";
@@ -133,7 +135,8 @@ async function fetchUpstream(
 
 function corsHeaders(extra: HeadersInit = {}, requestId?: string): Headers {
   const h = new Headers(extra);
-  h.set("Access-Control-Allow-Origin", "*");
+  // Remove wildcard CORS - this endpoint is now auth-protected
+  // Browsers with valid sessions will send credentials automatically
   h.set("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS");
   h.set(
     "Access-Control-Allow-Headers",
@@ -203,6 +206,15 @@ export async function POST(req: NextRequest) {
 async function handle(req: NextRequest, head: boolean) {
   const requestId = newRequestId();
   const ua = req.headers.get("user-agent") ?? "";
+
+  // Require authentication to prevent use as an open proxy
+  const session = await auth();
+  if (!session?.user) {
+    return new Response("Unauthorized", {
+      status: 401,
+      headers: corsHeaders({ "content-type": "text/plain" }, requestId),
+    });
+  }
 
   const rl = limitStreamProxy(clientIp(req));
   if (!rl.ok) {
@@ -411,6 +423,18 @@ async function handle(req: NextRequest, head: boolean) {
     return respondShort(
       new Response("Invalid upstream URL", {
         status: 400,
+        headers: corsHeaders({ "content-type": "text/plain" }, requestId),
+      })
+    );
+  }
+
+  // SSRF protection: prevent access to private networks and cloud metadata
+  try {
+    await validateUrlForSsrfProtection(upstreamUrl, "stream");
+  } catch {
+    return respondShort(
+      new Response("Forbidden destination", {
+        status: 403,
         headers: corsHeaders({ "content-type": "text/plain" }, requestId),
       })
     );
