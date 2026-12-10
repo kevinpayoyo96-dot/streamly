@@ -32,9 +32,9 @@ export async function GET(req: NextRequest) {
     return new Response("Unsupported scheme", { status: 400 });
   }
 
-  // SSRF protection: prevent access to private networks and cloud metadata
+  // SSRF protection: prevent access to localhost and cloud metadata
   try {
-    await validateUrlForSsrfProtection(parsed, "subtitle");
+    validateUrlForSsrfProtection(parsed, "subtitle");
   } catch {
     return new Response("Forbidden destination", { status: 403 });
   }

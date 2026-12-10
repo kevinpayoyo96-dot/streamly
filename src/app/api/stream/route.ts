@@ -428,9 +428,9 @@ async function handle(req: NextRequest, head: boolean) {
     );
   }
 
-  // SSRF protection: prevent access to private networks and cloud metadata
+  // SSRF protection: prevent access to localhost and cloud metadata
   try {
-    await validateUrlForSsrfProtection(upstreamUrl, "stream");
+    validateUrlForSsrfProtection(upstreamUrl, "stream");
   } catch {
     return respondShort(
       new Response("Forbidden destination", {

@@ -2,87 +2,87 @@ import { describe, expect, it } from "vitest";
 import { validateUrlForSsrfProtection, validateContentType, MAX_RESPONSE_SIZE } from "./ssrf-protection";
 
 describe("validateUrlForSsrfProtection", () => {
-  it("allows private IP ranges used by IPTV providers", async () => {
+  it("allows private IP ranges used by IPTV providers", () => {
     // These should NOT throw - IPTV providers legitimately run on private networks
-    await expect(
+    expect(() =>
       validateUrlForSsrfProtection(new URL("http://192.168.0.10:8080/logo.png"), "image")
-    ).resolves.toBeUndefined();
+    ).not.toThrow();
     
-    await expect(
+    expect(() =>
       validateUrlForSsrfProtection(new URL("http://10.0.0.5:25461/live/user/pass/1.m3u8"), "stream")
-    ).resolves.toBeUndefined();
+    ).not.toThrow();
     
-    await expect(
+    expect(() =>
       validateUrlForSsrfProtection(new URL("http://172.16.0.100/subtitle.srt"), "subtitle")
-    ).resolves.toBeUndefined();
+    ).not.toThrow();
   });
 
-  it("allows public internet URLs", async () => {
-    await expect(
+  it("allows public internet URLs", () => {
+    expect(() =>
       validateUrlForSsrfProtection(new URL("http://cdn.example.com/logo.png"), "image")
-    ).resolves.toBeUndefined();
+    ).not.toThrow();
     
-    await expect(
+    expect(() =>
       validateUrlForSsrfProtection(new URL("https://8.8.8.8/test"), "stream")
-    ).resolves.toBeUndefined();
+    ).not.toThrow();
   });
 
-  it("blocks localhost/loopback addresses", async () => {
-    await expect(
+  it("blocks localhost/loopback addresses", () => {
+    expect(() =>
       validateUrlForSsrfProtection(new URL("http://localhost:3000/api/admin"), "image")
-    ).rejects.toThrow();
+    ).toThrow();
     
-    await expect(
+    expect(() =>
       validateUrlForSsrfProtection(new URL("http://127.0.0.1:3000/api/admin"), "image")
-    ).rejects.toThrow();
+    ).toThrow();
     
-    await expect(
+    expect(() =>
       validateUrlForSsrfProtection(new URL("http://127.1.2.3/test"), "stream")
-    ).rejects.toThrow();
+    ).toThrow();
   });
 
-  it("blocks cloud metadata endpoints", async () => {
-    await expect(
+  it("blocks cloud metadata endpoints", () => {
+    expect(() =>
       validateUrlForSsrfProtection(new URL("http://169.254.169.254/latest/meta-data/"), "image")
-    ).rejects.toThrow();
+    ).toThrow();
     
-    await expect(
+    expect(() =>
       validateUrlForSsrfProtection(new URL("http://metadata.google.internal/computeMetadata/"), "stream")
-    ).rejects.toThrow();
+    ).toThrow();
   });
 
-  it("blocks link-local addresses", async () => {
-    await expect(
+  it("blocks link-local addresses", () => {
+    expect(() =>
       validateUrlForSsrfProtection(new URL("http://169.254.1.1/test"), "image")
-    ).rejects.toThrow();
+    ).toThrow();
   });
 
-  it("blocks special reserved addresses", async () => {
-    await expect(
+  it("blocks special reserved addresses", () => {
+    expect(() =>
       validateUrlForSsrfProtection(new URL("http://0.0.0.0/test"), "image")
-    ).rejects.toThrow();
+    ).toThrow();
     
-    await expect(
+    expect(() =>
       validateUrlForSsrfProtection(new URL("http://255.255.255.255/test"), "image")
-    ).rejects.toThrow();
+    ).toThrow();
   });
 
-  it("blocks IPv6 loopback", async () => {
+  it("blocks IPv6 loopback", () => {
     // IPv6 addresses must be wrapped in brackets in URLs
-    await expect(
+    expect(() =>
       validateUrlForSsrfProtection(new URL("http://[::1]/test"), "image")
-    ).rejects.toThrow();
+    ).toThrow();
   });
 
-  it("allows common IPTV provider ports", async () => {
+  it("allows common IPTV provider ports", () => {
     // Common Xtream Codes ports
-    await expect(
+    expect(() =>
       validateUrlForSsrfProtection(new URL("http://192.168.1.100:8080/logo.png"), "image")
-    ).resolves.toBeUndefined();
+    ).not.toThrow();
     
-    await expect(
+    expect(() =>
       validateUrlForSsrfProtection(new URL("http://10.0.0.1:25461/stream.m3u8"), "stream")
-    ).resolves.toBeUndefined();
+    ).not.toThrow();
   });
 });
 
