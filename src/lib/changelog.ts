@@ -11,6 +11,15 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    version: "0.14.7",
+    date: "2026-12-08",
+    summary:
+      "Movies and series pick up more of the language marks a provider puts on a title.",
+    highlights: [
+      "A flag, a tag like [EN], or a country such as UK or US now counts as that language, even when it is not at the start of the name. A title like Au-delà stays as it is.",
+    ],
+  },
+  {
     version: "0.14.5",
     date: "2026-11-09",
     summary:

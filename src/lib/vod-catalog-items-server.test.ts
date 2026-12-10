@@ -92,6 +92,45 @@ describe("listVodItemsFromBundle", () => {
     expect(page.items[0]?.name).toBe("EN - English Title");
   });
 
+  it("keeps plain titles when the category is tagged [EN] at the end", () => {
+    const streams: VodStream[] = [
+      {
+        stream_id: 1,
+        name: "Inception (2010)",
+        category_id: "10",
+        stream_icon: "",
+      },
+      {
+        stream_id: 2,
+        name: "The Dark Knight (2008)",
+        category_id: "10",
+        stream_icon: "",
+      },
+      {
+        stream_id: 3,
+        name: "Amélie (2001)",
+        category_id: "20",
+        stream_icon: "",
+      },
+    ];
+    const bundle: VodCatalogBundle = {
+      categories: [
+        { category_id: "10", category_name: "VOD - ACTION [EN]", parent_id: 0 },
+        { category_id: "20", category_name: "VOD - FRENCH 4K", parent_id: 0 },
+      ],
+      streams,
+      countByCategoryId: { "10": 2, "20": 1 },
+      idsByCategory: { "10": [1, 2], "20": [3] },
+    };
+    const page = listVodItemsFromBundle(bundle, vodStreamByIdMap(streams), {
+      categoryId: "all",
+      lang: "EN",
+      limit: 10,
+    });
+    expect(page.total).toBe(2);
+    expect(page.items.map((m) => m.stream_id)).toEqual([1, 2]);
+  });
+
   it("filters by query server-side", () => {
     const page = listVodItemsFromBundle(vodBundle, byId, {
       categoryId: "all",

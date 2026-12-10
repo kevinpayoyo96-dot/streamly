@@ -27,6 +27,39 @@ describe("extractVodLanguageCode", () => {
     expect(extractVodLanguageCode("French Series")).toBe("FR");
   });
 
+  it("reads a language tag that is not the first token", () => {
+    expect(extractVodLanguageCode("VOD - ACTION [EN]")).toBe("EN");
+    expect(extractVodLanguageCode("VOD - NEW ADDED [EN]")).toBe("EN");
+    expect(extractVodLanguageCode("SRS - HULU [EN]")).toBe("EN");
+    expect(extractVodLanguageCode("Movie Name (2024) [EN]")).toBe("EN");
+    expect(extractVodLanguageCode("VOD | EN | Action")).toBe("EN");
+    expect(extractVodLanguageCode("Dune (2021) | EN")).toBe("EN");
+  });
+
+  it("treats English-speaking country tags as English", () => {
+    expect(extractVodLanguageCode("US | Top Gun")).toBe("EN");
+    expect(extractVodLanguageCode("[UK] Movies")).toBe("EN");
+    expect(extractVodLanguageCode("USA MOVIES")).toBe("EN");
+    expect(extractVodLanguageCode("VOD - UK MOVIES")).toBe("EN");
+    expect(extractVodLanguageCode("🇬🇧 Sherlock")).toBe("EN");
+    expect(extractVodLanguageCode("🇺🇸 The Matrix")).toBe("EN");
+  });
+
+  it("does not treat ordinary titles as a language tag", () => {
+    expect(extractVodLanguageCode("Spider-Man - No Way Home")).toBeNull();
+    expect(extractVodLanguageCode("IT (2017)")).toBeNull();
+    expect(extractVodLanguageCode("Au-delà (2004)")).toBeNull();
+    expect(extractVodLanguageCode("NF - TRON: Ares (Multi-Audio) (2025)")).toBeNull();
+    expect(extractVodLanguageCode("L'homme en noir")).toBeNull();
+    expect(extractVodLanguageCode("Amélie (2001) 4GB")).toBeNull();
+    expect(extractVodLanguageCode("Dune (2021) 2.5GB")).toBeNull();
+  });
+
+  it("keeps the spoken language when [EN] only marks subtitles", () => {
+    expect(extractVodLanguageCode("SRS - TURKISH SERIES SUB [EN]")).toBe("TR");
+    expect(extractVodLanguageCode("VOD - FRENCH 4K")).toBe("FR");
+  });
+
   it("reads Brazilian / Portuguese category wording", () => {
     expect(extractVodLanguageCode("BR | Filmes")).toBe("PT");
     expect(extractVodLanguageCode("Filmes em Português")).toBe("PT");
@@ -44,6 +77,18 @@ describe("vodItemMatchesLanguage", () => {
     expect(
       vodItemMatchesLanguage("One Piece", "FR", "[FR] Anime")
     ).toBe(true);
+  });
+
+  it("uses a trailing [EN] on the category when the title is plain", () => {
+    expect(
+      vodItemMatchesLanguage("Inception (2010)", "EN", "VOD - ACTION [EN]")
+    ).toBe(true);
+    expect(
+      vodItemMatchesLanguage("Amélie (2001)", "EN", "VOD - FRENCH 4K")
+    ).toBe(false);
+    expect(
+      vodItemMatchesLanguage("FR - Amélie", "EN", "VOD - ACTION [EN]")
+    ).toBe(false);
   });
 });
 
