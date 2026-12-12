@@ -11,9 +11,11 @@ import {
   trimRecentDismissals,
   trimVodResumeSnapshot,
 } from "@/lib/watch-state-sync";
+import { safeLocalStorage } from "@/lib/safe-web-storage";
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
+import { createJSONStorage, persist } from "zustand/middleware";
 import type { TvRegion } from "@/lib/geo-continent";
+
 
 /** Same rules as `normalizeServer` in `@/lib/utils` — inlined here so this
  *  store never imports `clsx` / `tailwind-merge` (avoids heavy deps + odd
@@ -438,6 +440,8 @@ export const usePrefs = create<PrefsState>()(
       version: 8,
       /** Defer localStorage parse — `PrefsRehydrateBootstrap` rehydrates on idle. */
       skipHydration: true,
+      /** Avoid `null.setItem` when WebView / private mode exposes a null Storage. */
+      storage: createJSONStorage(() => safeLocalStorage()),
       merge: mergePersistedPrefs,
       partialize: (s) => ({
         favorites: s.favorites,
