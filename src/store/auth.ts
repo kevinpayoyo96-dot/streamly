@@ -1,71 +1,12 @@
 "use client";
 
+import { safeLocalStorage } from "@/lib/safe-web-storage";
 import type { AuthResponse, XtreamCredentials } from "@/lib/xtream-types";
 import { normalizeServer } from "@/lib/utils";
 import { useEffect, useState } from "react";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { usePrefs } from "@/store/preferences";
-
-/** Never throw — iOS Private / quota / WebKit can throw on localStorage access. */
-function safeLocalStorage(): Storage {
-  if (typeof window === "undefined") {
-    const noop = () => {};
-    return {
-      length: 0,
-      clear: noop,
-      getItem: () => null,
-      key: () => null,
-      removeItem: noop,
-      setItem: noop,
-    } as Storage;
-  }
-  const ls = window.localStorage;
-  return {
-    get length() {
-      try {
-        return ls.length;
-      } catch {
-        return 0;
-      }
-    },
-    clear() {
-      try {
-        ls.clear();
-      } catch {
-        /* noop */
-      }
-    },
-    getItem(key: string) {
-      try {
-        return ls.getItem(key);
-      } catch {
-        return null;
-      }
-    },
-    key(index: number) {
-      try {
-        return ls.key(index);
-      } catch {
-        return null;
-      }
-    },
-    removeItem(key: string) {
-      try {
-        ls.removeItem(key);
-      } catch {
-        /* noop */
-      }
-    },
-    setItem(key: string, value: string) {
-      try {
-        ls.setItem(key, value);
-      } catch {
-        /* noop */
-      }
-    },
-  };
-}
 
 type AuthState = {
   creds: XtreamCredentials | null;
